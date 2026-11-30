@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorMessage, get } from './api.ts'
 import type { DatasetReport } from './types.ts'
+import SummaryCard from './SummaryCard.tsx'
 
 export default function DatasetPage() {
   const [report, setReport] = useState<DatasetReport | null>(null)
@@ -20,6 +21,7 @@ export default function DatasetPage() {
           <a className="btn btn-outline-primary" href="/api/dataset" target="_blank" rel="noreferrer">View JSON</a>
         </div>
       </article>
+      <SummaryCard universities={Object.keys(report.programsPerUniversity)} />
       <div className="row g-3">
         <div className="col-lg-5">
           <article className="card shadow-sm">

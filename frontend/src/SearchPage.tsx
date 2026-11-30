@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage, get } from './api.ts'
-import type { Counts, FilterOptions, Filters, SearchResult } from './types.ts'
+import type { Counts, FilterOptions, Filters, SearchLogEntry, SearchResult } from './types.ts'
 
 const LABELS: Record<string, string> = { university: 'University', faculty: 'Faculty', degreeLevel: 'Degree level', programType: 'Program type', deliveryMode: 'Delivery' }
 const PAGE_SIZE = 10
@@ -16,6 +16,7 @@ export default function SearchPage() {
   const [error, setError] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
   const [history, setHistory] = useState<Counts>({})
+  const [recent, setRecent] = useState<SearchLogEntry[]>([])
   const latest = useRef(0)
 
   async function load(q: string, f: Filters, p: number, record: boolean) {
@@ -25,7 +26,8 @@ export default function SearchPage() {
       if (id !== latest.current) return
       setResult(data)
       setError('')
-      setHistory(await get<Counts>('/history'))
+      const [top, log] = await Promise.all([get<Counts>('/history'), get<SearchLogEntry[]>('/history/log')])
+      setHistory(top); setRecent(log)
     } catch (e) {
       if (id === latest.current) { setError(errorMessage(e)); setResult(null) }
     }
@@ -131,6 +133,20 @@ export default function SearchPage() {
               ))}
             </div>
             {!Object.keys(history).length && <p className="text-secondary mb-0">No searches yet.</p>}
+          </div>
+        </div>
+        <div className="card shadow-sm mt-3">
+          <div className="card-body">
+            <h2 className="h5">Recent searches</h2>
+            <ul className="list-unstyled mb-0">
+              {recent.map(r => (
+                <li className="d-flex justify-content-between gap-2 py-1" key={r.searchedAt + r.query}>
+                  <button type="button" className="btn btn-link p-0 text-start text-truncate" onClick={() => run(r.query)}>{r.query}</button>
+                  <small className="text-secondary text-nowrap">{new Date(r.searchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
+                </li>
+              ))}
+            </ul>
+            {!recent.length && <p className="text-secondary mb-0">No searches yet.</p>}
           </div>
         </div>
       </aside>

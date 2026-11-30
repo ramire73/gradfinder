@@ -83,16 +83,18 @@ The frontend build also checks the TypeScript types.
 | `backend/data/programs` | Crawled program data, one JSON file per university |
 | `backend/data/html` | Saved copies of crawled pages (local only) |
 | `backend/data/search-history.json` | Search frequency (local only) |
+| `backend/data/search-log.json` | Last 50 search queries with time (local only) |
 | `frontend/src` | React pages: `SearchPage`, `ToolsPage`, `CrawlerPage`, `DatasetPage` |
 
 ## User interface
 
 | Tab | Shows |
 |---|---|
-| Search | Search, word completion, spelling suggestions, filters, most searched words, program details |
-| Text tools | Frequency count, spell check, inverted index, patterns, validation |
+| Search | Search, word completion, spelling suggestions, filters, most searched words, recent searches, program details |
+| Compare | Pick a program, see similar programs at other universities and compare them side by side |
+| Text tools | Frequency count, spell check, inverted index, patterns, validation (one tab each) |
 | Crawler | Starts the crawler of the chosen university and shows its progress |
-| Dataset | Combined dataset, filled columns, values to check, CSV download |
+| Dataset | Combined dataset, summary statistics (degree levels, program types, delivery, components, faculties, most common fields of study; all universities or one), filled columns, values to check, CSV download |
 
 ## Where each feature is
 
@@ -103,11 +105,13 @@ Paths are under `backend/src/main/java/ca/gradfinder`.
 | Web crawler | `crawler/UniversityCrawler`, `crawler/SeleniumCrawler`, `crawler/AlbertaCrawler` | Selenium, robots.txt, delay between pages |
 | HTML parser | `parser/ProgramParser`, `parser/HtmlProgramParser`, `parser/AlbertaParser` | Jsoup |
 | Spell checking | `algorithms/SpellChecker`, `algorithms/EditDistance` | Dynamic programming |
-| Word completion | `algorithms/Trie` | Prefix tree |
+| Word completion | `algorithms/TernarySearchTree` | Ternary search tree (a trie with three children per node) |
 | Frequency count | `algorithms/WordCounter` | Knuth-Morris-Pratt |
-| Search frequency | `service/SearchHistory` | Hash map saved as JSON |
+| Search frequency | `service/SearchHistory` | Red-black tree (`java.util.TreeMap`) for counts, deque for the query log, saved as JSON |
 | Page ranking | `algorithms/PageRanker` | Min-heap on occurrences |
 | Inverted indexing | `algorithms/InvertedIndex` | Hash map of word to page counts |
+| Compare similar programs | `service/ProgramComparer`, `algorithms/TfIdfModel`, `algorithms/TermVector`, `algorithms/Stemmer` | TF-IDF vectors (sparse hash maps) and cosine similarity over stemmed subject words, same degree level |
+| Summary statistics | `service/DatasetSummary`, `service/SubjectWords` | Hash-map counts sorted by frequency, tail folded into "Other"; fields of study from stemmed subject words |
 | Data validation | `service/InputValidator` | Regular expressions |
 | Finding patterns | `service/PatternFinder` | Regular expressions |
 | Data processing and organization | `processing/ProgramProcessor`, `processing/ProgramDataset` | One normalizer per kind of value |
@@ -149,7 +153,7 @@ A value that does not fit is kept as it is and listed as needing a check; nothin
 | Abstraction | `UniversityCrawler`, `ProgramParser`, `ProgramSource`, `StringDistance` and `FieldNormalizer` interfaces |
 | Inheritance | `AlbertaCrawler` extends `SeleniumCrawler`; `AlbertaParser` extends `HtmlProgramParser` |
 | Polymorphism | `CrawlService` uses any crawler and parser; `SpellChecker` uses any `StringDistance` |
-| Encapsulation | Private state and rules, for example in `Trie`, `InvertedIndex` and `InputValidator` |
+| Encapsulation | Private state and rules, for example in `TernarySearchTree`, `InvertedIndex` and `InputValidator` |
 | Dependency injection | Objects are passed to constructors, mostly by Spring |
 | Design patterns | Template method (`SeleniumCrawler`, `HtmlProgramParser`), strategy (`StringDistance`, `FieldNormalizer`) |
 
@@ -164,12 +168,14 @@ The frontend uses these, and they also work without it. Paths start with `/api`.
 | Word completion | `GET /complete?prefix=anth` |
 | Spell checking | `GET /spell?word=reserch` |
 | Frequency count | `GET /frequency?word=capstone&url=<page URL>` |
-| Search frequency | `GET /history` |
+| Search frequency | `GET /history` (top 20 words), `GET /history/log` (10 most recent queries) |
 | Inverted index | `GET /index?word=thesis` |
 | Finding patterns | `GET /patterns?type=money` |
+| Compare similar programs | `GET /compare/programs` for the list (add `?q=comp sci master` to search it); `GET /compare?url=<program URL>&limit=5` |
 | Data validation | `POST /validate` with `{"type": "postalCode", "value": "T6G 2E1"}` |
 | Crawler | `POST /crawl` with `{"university": "ualberta", "limit": 10, "refresh": false}`; `GET /crawl` for progress; `GET /crawlers` for the universities |
 | Combined dataset | `GET /dataset`, `GET /dataset.csv`, `GET /dataset/report` |
+| Summary statistics | `GET /dataset/summary` (add `?university=University of Alberta` for one, `&limit=8` values per breakdown) |
 | CSV of one university | `GET /dataset.csv?university=University of Alberta` |
 | Crawled pages and totals | `GET /pages`, `GET /stats` |
 | Pattern and validation types | `GET /pattern-types`, `GET /validation-types` |
@@ -179,7 +185,7 @@ The frontend uses these, and they also work without it. Paths start with `/api`.
 | University | Source | Coverage |
 |---|---|---|
 | British Columbia | CSV from an earlier crawl | 61 master's programs in Science and Applied Science |
-| Alberta | Crawler | Part of the program list; most tuition, deadline and enrolment columns are not on its pages |
+| Alberta | Crawler | Part of the program list; deadline and enrolment columns are mostly not on its pages. Tuition comes from the Graduate Studies fee pages and the non-standard fee list, read at the start of each crawl and saved in `backend/data/html/ualberta/fees` |
 
 ## Adding another university
 

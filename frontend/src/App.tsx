@@ -3,8 +3,9 @@ import SearchPage from './SearchPage.tsx'
 import ToolsPage from './ToolsPage.tsx'
 import CrawlerPage from './CrawlerPage.tsx'
 import DatasetPage from './DatasetPage.tsx'
+import ComparePage from './ComparePage.tsx'
 
-const TABS = { Search: SearchPage, 'Text tools': ToolsPage, Crawler: CrawlerPage, Dataset: DatasetPage }
+const TABS = { Search: SearchPage, Compare: ComparePage, 'Text tools': ToolsPage, Crawler: CrawlerPage, Dataset: DatasetPage }
 type Tab = keyof typeof TABS
 
 export default function App() {

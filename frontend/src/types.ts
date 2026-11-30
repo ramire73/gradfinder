@@ -12,6 +12,7 @@ export interface SearchResult {
   suggestions: Record<string, string[]>
 }
 export type Counts = Record<string, number>
+export interface SearchLogEntry { query: string; searchedAt: string }
 export type FilterOptions = Record<string, string[]>
 export type Filters = Record<string, string>
 export interface PageLink { title: string; url: string }
@@ -25,4 +26,18 @@ export interface DatasetReport {
   programsPerUniversity: Counts
   filledPerColumn: Counts
   issues: { university: string; program: string; column: string; value: string; reason: string }[]
+}
+export type ProgramRow = Record<string, string> // one row of the dataset, keyed by column heading
+export interface ProgramOption { university: string; title: string; url: string; degreeLevel: string }
+export interface Comparison {
+  program: ProgramRow
+  matches: { program: ProgramRow; score: number; sharedWords: string[] }[]
+}
+export interface ValueCount { value: string; programs: number }
+export interface DatasetSummary {
+  university: string // empty for all universities
+  programs: number
+  universities: number
+  breakdowns: { key: string; label: string; counts: ValueCount[] }[]
+  fields: ValueCount[] // most common fields of study
 }

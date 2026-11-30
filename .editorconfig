@@ -1,0 +1,20 @@
+# Editor settings, read by IntelliJ, VS Code (EditorConfig extension) and most editors.
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.java]
+# Google Java Style, as google-java-format writes it. "mvnw spotless:apply" in backend is the final word.
+indent_style = space
+indent_size = 2
+continuation_indent_size = 4
+max_line_length = 100
+ij_java_class_count_to_use_import_on_demand = 999
+ij_java_names_count_to_use_import_on_demand = 999
+ij_java_imports_layout = $*, |, *
+
+[*.xml]
+indent_style = tab

@@ -35,3 +35,4 @@ build/
 ### Crawled data that is local only
 data/html/
 data/search-history.json
+data/search-log.json
