@@ -1,5 +1,6 @@
 package ca.gradfinder.processing;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramFields;
 import ca.gradfinder.model.ProgramRecord;
 import java.util.ArrayList;
@@ -182,8 +183,8 @@ public class ProgramProcessor {
     String t = title.toLowerCase(Locale.ROOT);
     if (t.contains("certificate")) return "Certificate";
     if (t.contains("diploma")) return "Diploma";
-    if (t.matches("(?s).*\\b(doctor|doctorate|phd)\\b.*"))
-      return t.matches("(?s).*\\bmasters?\\b.*") ? "Master's, Doctoral" : "Doctoral";
-    return t.matches("(?s).*\\bmasters?\\b.*") ? "Master's" : "";
+    if (Regexes.DOCTORAL.matcher(t).find())
+      return Regexes.MASTERS.matcher(t).find() ? "Master's, Doctoral" : "Doctoral";
+    return Regexes.MASTERS.matcher(t).find() ? "Master's" : "";
   }
 }

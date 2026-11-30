@@ -2,23 +2,17 @@ package ca.gradfinder.service;
 
 import ca.gradfinder.algorithms.Stemmer;
 import ca.gradfinder.algorithms.Tokenizer;
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramRecord;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * The subject words of a program: its name without the degree type, its specialization and academic
  * unit, without function words and words too general to tell subjects apart. Used to compare
  * programs and to find the most common fields of study.
  */
-public final class SubjectWords {
-  /** "Master of Science", "Doctor of Philosophy"...: the type of degree, not its subject. */
-  private static final Pattern DEGREE_NAME =
-      Pattern.compile(
-          "(?i)\\b(master|doctor|bachelor)('?s)? of (applied"
-              + " science|science|arts|philosophy|engineering)\\b");
-
+public final class SubjectWordsService {
   /**
    * Function words (English and French), degree words, and words so general that sharing only them
    * is no match ("Computer Science" is not like "Biological Sciences").
@@ -90,7 +84,7 @@ public final class SubjectWords {
 
   /** The subject words as written (lower case), in order. */
   public List<String> words(ProgramRecord p) {
-    String title = DEGREE_NAME.matcher(p.title()).replaceAll(" ");
+    String title = Regexes.DEGREE_NAME.matcher(p.title()).replaceAll(" ");
     String text =
         String.join(
             " ",

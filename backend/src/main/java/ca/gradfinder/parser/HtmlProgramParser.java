@@ -1,5 +1,6 @@
 package ca.gradfinder.parser;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramRecord;
 import java.util.List;
 import java.util.Map;
@@ -44,8 +45,8 @@ public abstract class HtmlProgramParser implements ProgramParser {
       if (!h.text().strip().equalsIgnoreCase(name)) continue;
       StringBuilder value = new StringBuilder();
       for (Element e = h.nextElementSibling(); e != null; e = e.nextElementSibling()) {
-        if (e.normalName().matches("h[1-6]") && e.normalName().compareTo(h.normalName()) <= 0)
-          break;
+        if (Regexes.HEADING_TAG.matcher(e.normalName()).matches()
+            && e.normalName().compareTo(h.normalName()) <= 0) break;
         value.append(e.text()).append('\n');
       }
       return value.toString();

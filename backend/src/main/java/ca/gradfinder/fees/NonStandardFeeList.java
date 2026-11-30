@@ -1,5 +1,6 @@
 package ca.gradfinder.fees;
 
+import ca.gradfinder.common.Regexes;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -11,7 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Reads the plain-text export of the University of Alberta "Programs with Non-standard Fees"
@@ -22,10 +22,6 @@ import java.util.regex.Pattern;
 public final class NonStandardFeeList {
   /** One listed program. The stream is null when the entry applies to the whole program. */
   public record Entry(String name, Stream stream, Map<Residency, Fee> fees) {}
-
-  private static final Pattern BRACKETS = Pattern.compile("\\([^()]*\\)");
-  private static final Pattern UNIT_CELL = Pattern.compile("(?i)\\bucw\\b|^per\\b|^course$");
-  private static final Pattern LETTERS = Pattern.compile("[A-Za-z]{2,}");
 
   private NonStandardFeeList() {}
 
@@ -43,8 +39,12 @@ public final class NonStandardFeeList {
       used.add(i);
       used.add(i + 1);
       if (name == null || amount.isEmpty()) continue;
-      String unit = amountCell.replaceFirst("^.*?\\$\\s?[\\d,.]+", "").strip(); // "$8,775.12 year"
-      if (!LETTERS.matcher(unit).find() && i + 2 < cells.size()) {
+      String unit =
+          Regexes.LEADING_FEE_AMOUNT
+              .matcher(amountCell)
+              .replaceFirst("")
+              .strip(); // "$8,775.12 year"
+      if (!Regexes.LETTERS.matcher(unit).find() && i + 2 < cells.size()) {
         unit = cells.get(i + 2);
         used.add(i + 2);
       }
@@ -62,7 +62,7 @@ public final class NonStandardFeeList {
   /** Cell texts, with wrapped lines joined back. */
   private static List<String> cells(String text) {
     List<String> out = new ArrayList<>();
-    for (String line : text.replace("﻿", "").split("\\R")) {
+    for (String line : text.replace("﻿", "").transform(Regexes.LINE_BREAK::split)) {
       boolean continues = !line.startsWith("\t") && !out.isEmpty() && !line.isBlank();
       if (continues) out.set(out.size() - 1, out.getLast() + " " + line.strip());
       else if (!line.isBlank()) out.add(line.strip());
@@ -80,12 +80,14 @@ public final class NonStandardFeeList {
   }
 
   private static boolean isName(String cell) {
-    return !cell.contains("$") && !UNIT_CELL.matcher(cell).find() && LETTERS.matcher(cell).find();
+    return !cell.contains("$")
+        && !Regexes.FEE_UNIT_CELL.matcher(cell).find()
+        && Regexes.LETTERS.matcher(cell).find();
   }
 
   /** "Master of Nursing (Thesis-based)" -> THESIS */
   private static Stream stream(String name) {
-    Matcher m = BRACKETS.matcher(name);
+    Matcher m = Regexes.BRACKETED.matcher(name);
     while (m.find()) {
       Set<Stream> s = Stream.in(m.group());
       if (s.size() == 1) return s.iterator().next();

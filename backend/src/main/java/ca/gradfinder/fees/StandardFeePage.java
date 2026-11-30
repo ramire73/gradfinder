@@ -1,10 +1,10 @@
 package ca.gradfinder.fees;
 
+import ca.gradfinder.common.Regexes;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -29,8 +29,6 @@ public final class StandardFeePage {
       return perYear == null && perCredit == null;
     }
   }
-
-  private static final Pattern YEAR = Pattern.compile("\\b(20\\d{2})\\b");
 
   private StandardFeePage() {}
 
@@ -80,7 +78,8 @@ public final class StandardFeePage {
     /** The latest year in the heading; -1 for students admitted before a date. */
     int score() {
       if (heading.toLowerCase(Locale.ROOT).contains("prior to")) return -1;
-      return YEAR.matcher(heading)
+      return Regexes.FEE_YEAR
+          .matcher(heading)
           .results()
           .mapToInt(m -> Integer.parseInt(m.group(1)))
           .max()

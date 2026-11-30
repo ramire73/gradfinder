@@ -1,5 +1,6 @@
 package ca.gradfinder.service;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramRecord;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,28 +13,17 @@ import org.springframework.stereotype.Component;
 
 /** Data validation with regular expressions, for user input and for crawled records. */
 @Component
-public class InputValidator {
+public class InputValidatorService {
   private static final Map<String, Pattern> RULES = new LinkedHashMap<>();
 
   static {
-    RULES.put("query", Pattern.compile("(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{N} .,'’&()/+-]{1,100}"));
-    RULES.put("word", Pattern.compile("[\\p{L}\\p{N}]{1,40}"));
-    RULES.put(
-        "url",
-        Pattern.compile("https?://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:\\d{1,5})?(/[^\\s<>\"]*)?"));
-    RULES.put(
-        "email",
-        Pattern.compile(
-            "[A-Za-z0-9_%+-]+(\\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"));
-    RULES.put(
-        "phone",
-        Pattern.compile(
-            "(\\+?1[ .-]?)?(\\([2-9]\\d{2}\\)|[2-9]\\d{2})[ .-]?[2-9]\\d{2}[ .-]?\\d{4}"));
-    RULES.put(
-        "postalCode",
-        Pattern.compile(
-            "(?i)[ABCEGHJ-NPRSTVXY]\\d[ABCEGHJ-NPRSTV-Z][ -]?\\d[ABCEGHJ-NPRSTV-Z]\\d"));
-    RULES.put("date", Pattern.compile("\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])"));
+    RULES.put("query", Regexes.VALID_QUERY);
+    RULES.put("word", Regexes.VALID_WORD);
+    RULES.put("url", Regexes.VALID_URL);
+    RULES.put("email", Regexes.VALID_EMAIL);
+    RULES.put("phone", Regexes.VALID_PHONE);
+    RULES.put("postalCode", Regexes.VALID_POSTAL_CODE);
+    RULES.put("date", Regexes.VALID_DATE);
   }
 
   public Set<String> types() {
@@ -44,6 +34,17 @@ public class InputValidator {
     Pattern p = RULES.get(rule);
     if (p == null) throw new IllegalArgumentException("Unknown validation type: " + rule);
     return value != null && value.length() <= 500 && p.matcher(value.strip()).matches();
+  }
+
+  /**
+   * The data formats the whole value is valid in, for example ["postalCode"] for "T6G 2E1". The
+   * general rules "query" and "word" are not formats, so they are left out.
+   */
+  public List<String> formatsOf(String value) {
+    return RULES.keySet().stream()
+        .filter(rule -> !rule.equals("query") && !rule.equals("word"))
+        .filter(rule -> isValid(rule, value))
+        .toList();
   }
 
   public String require(String rule, String value) {

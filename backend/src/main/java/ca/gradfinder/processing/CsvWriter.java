@@ -1,5 +1,6 @@
 package ca.gradfinder.processing;
 
+import ca.gradfinder.common.Regexes;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,6 @@ public final class CsvWriter {
   private String cell(String value) {
     // Text from websites must not be run as a formula by a spreadsheet.
     String safe = !value.isEmpty() && "=+-@\t".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
-    return safe.matches("(?s).*[\",\r\n].*") ? '"' + safe.replace("\"", "\"\"") + '"' : safe;
+    return Regexes.CSV_SPECIAL.matcher(safe).find() ? '"' + safe.replace("\"", "\"\"") + '"' : safe;
   }
 }

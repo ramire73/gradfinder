@@ -21,15 +21,15 @@ import tools.jackson.databind.ObjectMapper;
 /** Reads every data/programs/*.json file, so each teammate only needs to add their own file. */
 @Service
 @Order(2)
-public class ProgramStore implements ProgramSource {
-  private static final Logger log = LoggerFactory.getLogger(ProgramStore.class);
+public class ProgramStoreService implements ProgramSourceService {
+  private static final Logger log = LoggerFactory.getLogger(ProgramStoreService.class);
   private final ObjectMapper json;
-  private final InputValidator validator;
+  private final InputValidatorService validator;
   private final Path dir;
 
-  public ProgramStore(
+  public ProgramStoreService(
       ObjectMapper json,
-      InputValidator validator,
+      InputValidatorService validator,
       @Value("${gradfinder.data-dir}") String dataDir) {
     this.json = json;
     this.validator = validator;

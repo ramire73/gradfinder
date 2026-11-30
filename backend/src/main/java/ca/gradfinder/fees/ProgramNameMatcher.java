@@ -1,12 +1,12 @@
 package ca.gradfinder.fees;
 
 import ca.gradfinder.algorithms.StringDistance;
+import ca.gradfinder.common.Regexes;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Decides whether a name from a fee list names a program page title, for example "Certificate in AI
@@ -34,12 +34,6 @@ public final class ProgramNameMatcher {
           "program",
           "programme",
           "specialization");
-  private static final Pattern BRACKETS = Pattern.compile("\\([^()]*\\)");
-
-  /** " - ONLINE" or " - REHAB 535/536/537"; a place such as " – Shenzhen" is kept. */
-  private static final Pattern SUFFIX =
-      Pattern.compile("(?i)\\s[-–—]\\s(?:online|[^-–—]*\\d[^-–—]*)$");
-
   private final StringDistance distance;
 
   public ProgramNameMatcher(StringDistance distance) {
@@ -52,7 +46,10 @@ public final class ProgramNameMatcher {
    */
   public int score(String listedName, String title) {
     List<String> name =
-        words(SUFFIX.matcher(BRACKETS.matcher(listedName).replaceAll(" ")).replaceFirst(""));
+        words(
+            Regexes.PROGRAM_NAME_SUFFIX
+                .matcher(Regexes.BRACKETED.matcher(listedName).replaceAll(" "))
+                .replaceFirst(""));
     List<String> page = words(title);
     if (name.isEmpty() || name.size() > page.size()) return 0;
     for (int i = 0; i < name.size(); i++) if (!same(name.get(i), page.get(i))) return 0;
@@ -64,14 +61,15 @@ public final class ProgramNameMatcher {
   }
 
   static List<String> words(String text) {
-    String plain =
-        Normalizer.normalize(text, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
+    String unaccented =
+        Regexes.COMBINING_MARK
+            .matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
+            .replaceAll("")
             .toLowerCase(Locale.ROOT)
-            .replace("&", " and ")
-            .replaceAll("\\bphd\\b", "doctor of philosophy");
+            .replace("&", " and ");
+    String plain = Regexes.PHD.matcher(unaccented).replaceAll("doctor of philosophy");
     List<String> out = new ArrayList<>();
-    for (String w : plain.split("[^a-z0-9]+"))
+    for (String w : Regexes.NOT_LOWER_ALPHANUMERIC.split(plain))
       if (w.length() > 1 && !IGNORED.contains(w)) out.add(w);
     return out;
   }

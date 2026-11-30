@@ -8,17 +8,17 @@ export interface Program {
 }
 export interface SearchResult {
   total: number
-  hits: { program: Program; score: number }[]
+  hits: { program: Program; score: number; wordCounts: Counts }[] // occurrences of each searched word on the page
   suggestions: Record<string, string[]>
+  words: WordInfo[] // what the inverted index and the spell checker know about each searched word
+  formats: string[] // data formats the whole query is valid in, for example "postalCode"
 }
+export interface WordInfo { word: string; known: boolean; pages: number; occurrences: number }
 export type Counts = Record<string, number>
+export interface PatternCount { match: string; occurrences: number; pages: number }
 export interface SearchLogEntry { query: string; searchedAt: string }
 export type FilterOptions = Record<string, string[]>
 export type Filters = Record<string, string>
-export interface PageLink { title: string; url: string }
-export interface IndexEntry extends PageLink { count: number }
-export interface Frequency { word: string; url: string; count: number }
-export interface Spelling { word: string; correct: boolean; suggestions: string[] }
 export interface CrawlStatus { running: boolean; message: string; saved: number }
 export interface Stats { programs: number; vocabulary: number }
 export interface DatasetReport {

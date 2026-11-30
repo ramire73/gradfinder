@@ -1,5 +1,6 @@
 package ca.gradfinder.crawler;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.fees.AlbertaTuition;
 import ca.gradfinder.parser.AlbertaParser;
 import java.io.IOException;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.openqa.selenium.By;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriver;
@@ -41,7 +41,6 @@ public final class AlbertaCrawler extends SeleniumCrawler {
    */
   private static final By DOC_LINK = By.cssSelector("main a[href*='docs.google.com/document/d/']");
 
-  private static final Pattern DOC_ID = Pattern.compile("/document/d/([\\w-]+)");
   private static final String DOCS = "https://docs.google.com";
   private final AlbertaTuition tuition;
   private final HttpClient http =
@@ -124,7 +123,7 @@ public final class AlbertaCrawler extends SeleniumCrawler {
         .until(ExpectedConditions.presenceOfElementLocated(By.cssSelector("main h1")));
     Matcher id =
         driver.findElements(DOC_LINK).stream()
-            .map(e -> DOC_ID.matcher(String.valueOf(e.getAttribute("href"))))
+            .map(e -> Regexes.GOOGLE_DOC_ID.matcher(String.valueOf(e.getAttribute("href"))))
             .filter(Matcher::find)
             .findFirst()
             .orElse(null);
@@ -174,9 +173,8 @@ public final class AlbertaCrawler extends SeleniumCrawler {
                 d.findElements(LINKS).stream().map(e -> e.getAttribute("href")).toList();
             return h.isEmpty() ? null : h;
           });
-      total =
-          Integer.parseInt(
-              driver.findElement(TOTAL).getAttribute("textContent").replaceAll("\\D", ""));
+      String totalText = driver.findElement(TOTAL).getAttribute("textContent");
+      total = Integer.parseInt(Regexes.NON_DIGIT.matcher(totalText).replaceAll(""));
       for (String url : hrefs)
         if (url.startsWith(PROGRAM_PREFIX)
             && robots.isAllowed(URI.create(url).getPath())

@@ -2,6 +2,7 @@ package ca.gradfinder.service;
 
 import ca.gradfinder.algorithms.Stemmer;
 import ca.gradfinder.algorithms.Tokenizer;
+import ca.gradfinder.common.Regexes;
 import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.Set;
  * a word of the text, either as its beginning ("comp" matches "Computing") or by stem ("computer"
  * matches "Computing"). Accents and case are ignored, so "etudes" matches "Études".
  */
-public final class TextFilter {
+public final class TextFilterService {
   private final Tokenizer tokenizer = new Tokenizer();
   private final Stemmer stemmer = new Stemmer();
 
@@ -38,7 +39,8 @@ public final class TextFilter {
   }
 
   private static String plain(String text) {
-    return Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD)
-        .replaceAll("\\p{M}", "");
+    return Regexes.COMBINING_MARK
+        .matcher(Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD))
+        .replaceAll("");
   }
 }

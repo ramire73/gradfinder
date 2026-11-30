@@ -1,10 +1,11 @@
 package ca.gradfinder.crawler;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramRecord;
 import ca.gradfinder.parser.ProgramParser;
 import ca.gradfinder.processing.UniversityCsvExporter;
-import ca.gradfinder.service.ProgramStore;
-import ca.gradfinder.service.SearchEngine;
+import ca.gradfinder.service.ProgramStoreService;
+import ca.gradfinder.service.SearchEngineService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -30,8 +31,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class CrawlService {
   private static final Logger log = LoggerFactory.getLogger(CrawlService.class);
-  private final ProgramStore store;
-  private final SearchEngine engine;
+  private final ProgramStoreService store;
+  private final SearchEngineService engine;
   private final UniversityCsvExporter exporter;
   private final Path htmlDir;
   private final Map<String, UniversityCrawler> crawlers = new TreeMap<>();
@@ -41,8 +42,8 @@ public class CrawlService {
   private volatile int saved;
 
   public CrawlService(
-      ProgramStore store,
-      SearchEngine engine,
+      ProgramStoreService store,
+      SearchEngineService engine,
       UniversityCsvExporter exporter,
       List<UniversityCrawler> crawlers,
       List<ProgramParser> parsers,
@@ -52,7 +53,7 @@ public class CrawlService {
     this.exporter = exporter;
     this.htmlDir = Path.of(dataDir, "html");
     for (UniversityCrawler c : crawlers) {
-      if (!c.code().matches("[a-z0-9-]+"))
+      if (!Regexes.CRAWLER_CODE.matcher(c.code()).matches())
         throw new IllegalStateException("Invalid university code: " + c.code());
       if (this.crawlers.put(c.code(), c) != null)
         throw new IllegalStateException("Two crawlers use the code " + c.code());
@@ -148,8 +149,11 @@ public class CrawlService {
 
   /** Last part of the URL path, for example "master-of-arts.html". */
   private static String fileName(String url) {
-    String path = page(url).replaceAll("/+$", "");
-    String name = path.substring(path.lastIndexOf('/') + 1).replaceAll("[^A-Za-z0-9._-]", "_");
+    String path = Regexes.TRAILING_SLASHES.matcher(page(url)).replaceAll("");
+    String name =
+        Regexes.UNSAFE_FILE_NAME_CHAR
+            .matcher(path.substring(path.lastIndexOf('/') + 1))
+            .replaceAll("_");
     return name.endsWith(".html") ? name : name + ".html";
   }
 

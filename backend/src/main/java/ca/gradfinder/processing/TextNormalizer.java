@@ -1,5 +1,6 @@
 package ca.gradfinder.processing;
 
+import ca.gradfinder.common.Regexes;
 import java.text.Normalizer;
 
 /** One kind of space, one kind of apostrophe, and characters written the same way. */
@@ -13,8 +14,9 @@ public class TextNormalizer implements FieldNormalizer {
   }
 
   protected final String clean(String raw) {
-    return Normalizer.normalize(raw, Normalizer.Form.NFC)
-        .replaceAll("[\\s\\u00A0\\u202F]+", " ")
+    return Regexes.SPACES
+        .matcher(Normalizer.normalize(raw, Normalizer.Form.NFC))
+        .replaceAll(" ")
         .replace('\u2019', '\'')
         .strip();
   }

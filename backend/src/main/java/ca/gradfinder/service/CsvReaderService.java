@@ -9,7 +9,7 @@ import java.util.Map;
  * Reads CSV text (RFC 4180): quoted cells may contain commas, quotes and line breaks. The first row
  * is the header.
  */
-public final class CsvReader {
+public final class CsvReaderService {
   public List<Map<String, String>> read(String csv) {
     List<List<String>> table = cells(csv.startsWith("\uFEFF") ? csv.substring(1) : csv);
     if (table.isEmpty()) return List.of();

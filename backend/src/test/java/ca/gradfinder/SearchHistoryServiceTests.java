@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ca.gradfinder.model.SearchLogEntry;
-import ca.gradfinder.service.SearchHistory;
+import ca.gradfinder.service.SearchHistoryService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -19,13 +19,13 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-class SearchHistoryTests {
+class SearchHistoryServiceTests {
   private static final Instant NOW = Instant.parse("2026-11-30T12:00:00Z");
   private final ObjectMapper json = JsonMapper.builder().build();
   @TempDir Path dir;
 
-  private SearchHistory history() {
-    return new SearchHistory(json, dir.toString(), Clock.fixed(NOW, ZoneOffset.UTC));
+  private SearchHistoryService history() {
+    return new SearchHistoryService(json, dir.toString(), Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test
@@ -59,9 +59,9 @@ class SearchHistoryTests {
   @Test
   void logKeepsOnlyTheLatestNewestFirst() {
     var h = history();
-    for (int i = 0; i < SearchHistory.LOG_SIZE + 10; i++) h.record("q" + i, List.of());
-    var log = h.recent(SearchHistory.LOG_SIZE);
-    assertEquals(SearchHistory.LOG_SIZE, log.size());
+    for (int i = 0; i < SearchHistoryService.LOG_SIZE + 10; i++) h.record("q" + i, List.of());
+    var log = h.recent(SearchHistoryService.LOG_SIZE);
+    assertEquals(SearchHistoryService.LOG_SIZE, log.size());
     assertEquals("q59", log.getFirst().query());
     assertEquals("q10", log.getLast().query());
   }
@@ -105,7 +105,7 @@ class SearchHistoryTests {
     Path blocked =
         Files.writeString(dir.resolve("blocked"), "a file where the data folder should be");
     var h =
-        new SearchHistory(
+        new SearchHistoryService(
             json, blocked.resolve("data").toString(), Clock.fixed(NOW, ZoneOffset.UTC));
     assertDoesNotThrow(() -> h.record("nursing", List.of("nursing")));
     assertEquals(Map.of("nursing", 1), h.top(10)); // still counted in memory
@@ -115,8 +115,8 @@ class SearchHistoryTests {
   void limitsAreChecked() {
     var h = history();
     assertThrows(IllegalArgumentException.class, () -> h.top(0));
-    assertThrows(IllegalArgumentException.class, () -> h.top(SearchHistory.MAX_TOP + 1));
+    assertThrows(IllegalArgumentException.class, () -> h.top(SearchHistoryService.MAX_TOP + 1));
     assertThrows(IllegalArgumentException.class, () -> h.recent(0));
-    assertThrows(IllegalArgumentException.class, () -> h.recent(SearchHistory.LOG_SIZE + 1));
+    assertThrows(IllegalArgumentException.class, () -> h.recent(SearchHistoryService.LOG_SIZE + 1));
   }
 }

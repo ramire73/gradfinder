@@ -28,10 +28,10 @@ import tools.jackson.databind.ObjectMapper;
  * file never stops the app or a search: the problem is logged instead.
  */
 @Service
-public class SearchHistory {
+public class SearchHistoryService {
   public static final int LOG_SIZE = 50;
   public static final int MAX_TOP = 100;
-  private static final Logger log = LoggerFactory.getLogger(SearchHistory.class);
+  private static final Logger log = LoggerFactory.getLogger(SearchHistoryService.class);
 
   private final TreeMap<String, Integer> counts =
       new TreeMap<>(); // red-black tree: O(log n) updates
@@ -42,11 +42,11 @@ public class SearchHistory {
   private final Clock clock;
 
   @Autowired
-  public SearchHistory(ObjectMapper json, @Value("${gradfinder.data-dir}") String dataDir) {
+  public SearchHistoryService(ObjectMapper json, @Value("${gradfinder.data-dir}") String dataDir) {
     this(json, dataDir, Clock.systemUTC());
   }
 
-  public SearchHistory(ObjectMapper json, String dataDir, Clock clock) {
+  public SearchHistoryService(ObjectMapper json, String dataDir, Clock clock) {
     this.json = json;
     this.clock = clock;
     this.countsFile = Path.of(dataDir, "search-history.json");

@@ -2,7 +2,7 @@ package ca.gradfinder.processing;
 
 import ca.gradfinder.model.ProgramFields;
 import ca.gradfinder.model.ProgramRecord;
-import ca.gradfinder.service.ProgramSource;
+import ca.gradfinder.service.ProgramSourceService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -27,11 +27,11 @@ public class ProgramDataset {
       Map<String, Integer> filledPerColumn,
       List<Issue> issues) {}
 
-  private final List<ProgramSource> sources;
+  private final List<ProgramSourceService> sources;
   private final ProgramProcessor processor;
   private volatile List<ProcessedProgram> programs = List.of();
 
-  public ProgramDataset(List<ProgramSource> sources, ProgramProcessor processor) {
+  public ProgramDataset(List<ProgramSourceService> sources, ProgramProcessor processor) {
     this.sources = sources;
     this.processor = processor;
   }
@@ -53,7 +53,7 @@ public class ProgramDataset {
    */
   private Collection<ProgramRecord> combine() {
     Map<String, ProgramRecord> byUrl = new LinkedHashMap<>();
-    for (ProgramSource source : sources)
+    for (ProgramSourceService source : sources)
       for (ProgramRecord r : source.loadAll()) byUrl.merge(r.url(), r, this::merge);
     return byUrl.values();
   }

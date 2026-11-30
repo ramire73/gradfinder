@@ -1,6 +1,7 @@
 package ca.gradfinder.fees;
 
 import ca.gradfinder.algorithms.EditDistance;
+import ca.gradfinder.common.Regexes;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,9 +37,6 @@ public class AlbertaTuition {
    * Program pages that state their own tuition, for example "Estimated Total Program Tuition
    * (2026-27): $9,916.32".
    */
-  private static final Pattern OWN_TUITION =
-      Pattern.compile("(?i)program tuition|non-standard fee|tuition is calculated per course");
-
   private record Sources(
       StandardFeePage.Rates domestic,
       StandardFeePage.Rates international,
@@ -109,7 +106,7 @@ public class AlbertaTuition {
     Sources s = sources;
     List<NonStandardFeeList.Entry> listed = bestMatches(s.nonStandard(), title);
     boolean standard =
-        listed.isEmpty() && (feesText == null || !OWN_TUITION.matcher(feesText).find());
+        listed.isEmpty() && (feesText == null || !Regexes.OWN_TUITION.matcher(feesText).find());
     Set<Stream> streams = Stream.in(programType);
     Map<String, List<String>> out = new LinkedHashMap<>();
     if (streams.isEmpty()) { // unknown type: only an entry for the whole program can be used

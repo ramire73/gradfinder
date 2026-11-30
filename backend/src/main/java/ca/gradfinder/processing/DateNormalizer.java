@@ -1,5 +1,6 @@
 package ca.gradfinder.processing;
 
+import ca.gradfinder.common.Regexes;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,15 +14,8 @@ import java.util.regex.Pattern;
 public final class DateNormalizer extends TextNormalizer {
   private static final List<String> MONTHS =
       List.of("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec");
-  private static final String MONTH =
-      "(?<month>(?i:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
-          + "|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?))\\.?";
-  private static final String DAY = "(?<day>\\d{1,2})(?:st|nd|rd|th)?";
   private static final List<Pattern> FORMATS =
-      List.of(
-          Pattern.compile("\\b" + DAY + "[- ]" + MONTH + "[-, ]+(?<year>\\d{4}|\\d{2})\\b"),
-          Pattern.compile("\\b" + MONTH + " " + DAY + ",? (?<year>\\d{4})\\b"));
-  private static final Pattern ISO = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b");
+      List.of(Regexes.DAY_MONTH_YEAR, Regexes.MONTH_DAY_YEAR);
 
   @Override
   public NormalizedValue normalize(String raw) {
@@ -31,7 +25,7 @@ public final class DateNormalizer extends TextNormalizer {
     } catch (DateTimeException e) {
       return NormalizedValue.unclear(original, "not a real date");
     }
-    return ISO.matcher(text).find()
+    return Regexes.ISO_DATE_IN_TEXT.matcher(text).find()
         ? NormalizedValue.of(text)
         : NormalizedValue.unclear(original, "no full date");
   }

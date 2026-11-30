@@ -84,15 +84,13 @@ The frontend build also checks the TypeScript types.
 | `backend/data/html` | Saved copies of crawled pages (local only) |
 | `backend/data/search-history.json` | Search frequency (local only) |
 | `backend/data/search-log.json` | Last 50 search queries with time (local only) |
-| `frontend/src` | React pages: `SearchPage`, `ToolsPage`, `CrawlerPage`, `DatasetPage` |
+| `frontend/src` | React pages: `SearchPage` (with `ComparePanel`, `PagePatterns` and `CommonPatterns`), `CrawlerPage`, `DatasetPage` |
 
 ## User interface
 
 | Tab | Shows |
 |---|---|
-| Search | Search, word completion, spelling suggestions, filters, most searched words, recent searches, program details |
-| Compare | Pick a program, see similar programs at other universities and compare them side by side |
-| Text tools | Frequency count, spell check, inverted index, patterns, validation (one tab each) |
+| Search | Search with the text tools built in: word completion, spell check (unknown words and "did you mean"), inverted index (pages and occurrences of each searched word), frequency count (each word's occurrences on every result), data validation (says when the query is a valid postal code, phone number, email, web address or date), filters, most searched words, recent searches, patterns across all pages (the most common emails, dates, money amounts and so on, by type). Each result's **Details** lists its fields and the patterns found on the page; **Compare similar** shows similar programs at other universities side by side |
 | Crawler | Starts the crawler of the chosen university and shows its progress |
 | Dataset | Combined dataset, summary statistics (degree levels, program types, delivery, components, faculties, most common fields of study; all universities or one), filled columns, values to check, CSV download |
 
@@ -107,13 +105,13 @@ Paths are under `backend/src/main/java/ca/gradfinder`.
 | Spell checking | `algorithms/SpellChecker`, `algorithms/EditDistance` | Dynamic programming |
 | Word completion | `algorithms/TernarySearchTree` | Ternary search tree (a trie with three children per node) |
 | Frequency count | `algorithms/WordCounter` | Knuth-Morris-Pratt |
-| Search frequency | `service/SearchHistory` | Red-black tree (`java.util.TreeMap`) for counts, deque for the query log, saved as JSON |
+| Search frequency | `service/SearchHistoryService` | Red-black tree (`java.util.TreeMap`) for counts, deque for the query log, saved as JSON |
 | Page ranking | `algorithms/PageRanker` | Min-heap on occurrences |
 | Inverted indexing | `algorithms/InvertedIndex` | Hash map of word to page counts |
-| Compare similar programs | `service/ProgramComparer`, `algorithms/TfIdfModel`, `algorithms/TermVector`, `algorithms/Stemmer` | TF-IDF vectors (sparse hash maps) and cosine similarity over stemmed subject words, same degree level |
-| Summary statistics | `service/DatasetSummary`, `service/SubjectWords` | Hash-map counts sorted by frequency, tail folded into "Other"; fields of study from stemmed subject words |
-| Data validation | `service/InputValidator` | Regular expressions |
-| Finding patterns | `service/PatternFinder` | Regular expressions |
+| Compare similar programs | `service/ProgramComparerService`, `algorithms/TfIdfModel`, `algorithms/TermVector`, `algorithms/Stemmer` | TF-IDF vectors (sparse hash maps) and cosine similarity over stemmed subject words, same degree level |
+| Summary statistics | `service/DatasetSummaryService`, `service/SubjectWordsService` | Hash-map counts sorted by frequency, tail folded into "Other"; fields of study from stemmed subject words |
+| Data validation | `service/InputValidatorService` | Regular expressions (all kept in `common/Regexes`) |
+| Finding patterns | `service/PatternFinderService` | Regular expressions (all kept in `common/Regexes`) |
 | Data processing and organization | `processing/ProgramProcessor`, `processing/ProgramDataset` | One normalizer per kind of value |
 
 ## Data processing and organization
@@ -121,8 +119,8 @@ Paths are under `backend/src/main/java/ca/gradfinder`.
 The base format is the University of British Columbia file: its 38 columns, their order and its wording for
 Program Components. Every other university is fitted to it (`model/ProgramFields`).
 
-1. Values are kept as the source writes them. Each `ProgramSource` supplies programs:
-   `CsvProgramSource` reads `backend/data/csv/<university name>.csv`, and `ProgramStore` reads crawled programs
+1. Values are kept as the source writes them. Each `ProgramSourceService` supplies programs:
+   `CsvProgramSourceService` reads `backend/data/csv/<university name>.csv`, and `ProgramStoreService` reads crawled programs
    from `backend/data/programs`. For the same URL, crawled values win and the CSV fills the gaps.
 2. `ProgramProcessor` puts every value into the base format below.
 3. `ProgramDataset` combines all universities. Every row has the same columns in the same order; missing values are empty.
@@ -150,10 +148,10 @@ A value that does not fit is kept as it is and listed as needing a check; nothin
 
 | Principle | Where |
 |---|---|
-| Abstraction | `UniversityCrawler`, `ProgramParser`, `ProgramSource`, `StringDistance` and `FieldNormalizer` interfaces |
+| Abstraction | `UniversityCrawler`, `ProgramParser`, `ProgramSourceService`, `StringDistance` and `FieldNormalizer` interfaces |
 | Inheritance | `AlbertaCrawler` extends `SeleniumCrawler`; `AlbertaParser` extends `HtmlProgramParser` |
 | Polymorphism | `CrawlService` uses any crawler and parser; `SpellChecker` uses any `StringDistance` |
-| Encapsulation | Private state and rules, for example in `TernarySearchTree`, `InvertedIndex` and `InputValidator` |
+| Encapsulation | Private state and rules, for example in `TernarySearchTree`, `InvertedIndex` and `InputValidatorService` |
 | Dependency injection | Objects are passed to constructors, mostly by Spring |
 | Design patterns | Template method (`SeleniumCrawler`, `HtmlProgramParser`), strategy (`StringDistance`, `FieldNormalizer`) |
 
@@ -163,14 +161,14 @@ The frontend uses these, and they also work without it. Paths start with `/api`.
 
 | Feature | Request |
 |---|---|
-| Search and page ranking | `GET /search?q=anthropology` (add `&record=true` to count the search) |
+| Search and page ranking | `GET /search?q=anthropology` (add `&record=true` to count the search). Each hit has `wordCounts`; the result also has `words` (pages and occurrences per word, from the index), `suggestions` and `formats` |
 | Filter options | `GET /filters` |
 | Word completion | `GET /complete?prefix=anth` |
 | Spell checking | `GET /spell?word=reserch` |
 | Frequency count | `GET /frequency?word=capstone&url=<page URL>` |
 | Search frequency | `GET /history` (top 20 words), `GET /history/log` (10 most recent queries) |
 | Inverted index | `GET /index?word=thesis` |
-| Finding patterns | `GET /patterns?type=money` |
+| Finding patterns | `GET /patterns?type=money` (all pages or `&url=`); `GET /patterns/page?url=<page URL>` for every type on one page; `GET /patterns/common?type=email&limit=15` for the matches on the most pages |
 | Compare similar programs | `GET /compare/programs` for the list (add `?q=comp sci master` to search it); `GET /compare?url=<program URL>&limit=5` |
 | Data validation | `POST /validate` with `{"type": "postalCode", "value": "T6G 2E1"}` |
 | Crawler | `POST /crawl` with `{"university": "ualberta", "limit": 10, "refresh": false}`; `GET /crawl` for progress; `GET /crawlers` for the universities |

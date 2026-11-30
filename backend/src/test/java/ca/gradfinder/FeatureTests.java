@@ -26,13 +26,13 @@ import ca.gradfinder.processing.ProgramDataset;
 import ca.gradfinder.processing.ProgramProcessor;
 import ca.gradfinder.processing.UniversityCsvExporter;
 import ca.gradfinder.processing.YearsNormalizer;
-import ca.gradfinder.service.CsvProgramSource;
-import ca.gradfinder.service.CsvReader;
-import ca.gradfinder.service.InputValidator;
-import ca.gradfinder.service.PatternFinder;
-import ca.gradfinder.service.ProgramStore;
-import ca.gradfinder.service.SearchEngine;
-import ca.gradfinder.service.SearchHistory;
+import ca.gradfinder.service.CsvProgramSourceService;
+import ca.gradfinder.service.CsvReaderService;
+import ca.gradfinder.service.InputValidatorService;
+import ca.gradfinder.service.PatternFinderService;
+import ca.gradfinder.service.ProgramStoreService;
+import ca.gradfinder.service.SearchEngineService;
+import ca.gradfinder.service.SearchHistoryService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,22 +92,24 @@ class FeatureTests {
 
   @Test
   void validation() {
-    assertTrue(new InputValidator().isValid("postalCode", "T6G 2E1"));
-    assertFalse(new InputValidator().isValid("postalCode", "D6G 2E1"));
-    assertTrue(new InputValidator().isValid("phone", "(780) 492-3111"));
-    assertFalse(new InputValidator().isValid("email", "a..b@x.ca"));
-    assertFalse(new InputValidator().isValid("query", "<script>"));
-    assertFalse(new InputValidator().isValid("date", "2027-13-01"));
-    assertTrue(new InputValidator().isValid("query", "Master's (data) science"));
+    assertTrue(new InputValidatorService().isValid("postalCode", "T6G 2E1"));
+    assertFalse(new InputValidatorService().isValid("postalCode", "D6G 2E1"));
+    assertTrue(new InputValidatorService().isValid("phone", "(780) 492-3111"));
+    assertFalse(new InputValidatorService().isValid("email", "a..b@x.ca"));
+    assertFalse(new InputValidatorService().isValid("query", "<script>"));
+    assertFalse(new InputValidatorService().isValid("date", "2027-13-01"));
+    assertTrue(new InputValidatorService().isValid("query", "Master's (data) science"));
   }
 
   @Test
   void patterns() {
     assertEquals(
-        Map.of("a.b@ualberta.ca", 1), new PatternFinder().find("email", "Mail a.b@ualberta.ca."));
+        Map.of("a.b@ualberta.ca", 1),
+        new PatternFinderService().find("email", "Mail a.b@ualberta.ca."));
     assertEquals(
-        Map.of("BIOCH 670", 2), new PatternFinder().find("courseCode", "BIOCH 670, BIOCH 670"));
-    assertEquals(Map.of("$1,250.50", 1), new PatternFinder().find("money", "Fee $1,250.50"));
+        Map.of("BIOCH 670", 2),
+        new PatternFinderService().find("courseCode", "BIOCH 670, BIOCH 670"));
+    assertEquals(Map.of("$1,250.50", 1), new PatternFinderService().find("money", "Fee $1,250.50"));
   }
 
   @Test
@@ -220,14 +222,14 @@ class FeatureTests {
   void moneyKeepsItsScale() {
     assertEquals(
         Map.of("$35 million", 1, "$1.5 billion", 1, "$35", 1),
-        new PatternFinder().find("money", "$35 million, $1.5 billion and $35 millions"));
+        new PatternFinderService().find("money", "$35 million, $1.5 billion and $35 millions"));
   }
 
   @Test
   void filtersMatchEachValueAndHistorySkipsUnknownWords(
       @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
     var json = tools.jackson.databind.json.JsonMapper.builder().build();
-    var store = new ProgramStore(json, new InputValidator(), dir.toString());
+    var store = new ProgramStoreService(json, new InputValidatorService(), dir.toString());
     store.save(
         "t",
         List.of(
@@ -251,12 +253,13 @@ class FeatureTests {
                 "now",
                 Map.of("programType", "Thesis Based", "deliveryMode", "Online"),
                 "research")));
-    var history = new SearchHistory(json, dir.toString());
+    var history = new SearchHistoryService(json, dir.toString());
     var engine =
-        new SearchEngine(
+        new SearchEngineService(
             new ProgramDataset(List.of(store), new ProgramProcessor()),
             history,
-            new PatternFinder());
+            new PatternFinderService(),
+            new InputValidatorService());
     engine.reload();
     assertEquals(2, engine.search("", Map.of("programType", "Thesis Based"), 0, 10, false).total());
     assertEquals(1, engine.search("", Map.of("programType", "Course Based"), 0, 10, false).total());
@@ -309,11 +312,15 @@ class FeatureTests {
   void newUniversityOnlyImplementsTheInterfaces(
       @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
     var json = tools.jackson.databind.json.JsonMapper.builder().build();
-    var store = new ProgramStore(json, new InputValidator(), dir.toString());
+    var store = new ProgramStoreService(json, new InputValidatorService(), dir.toString());
     var dataset = new ProgramDataset(List.of(store), new ProgramProcessor());
     var exporter = new UniversityCsvExporter(dataset, dir.toString());
     var engine =
-        new SearchEngine(dataset, new SearchHistory(json, dir.toString()), new PatternFinder());
+        new SearchEngineService(
+            dataset,
+            new SearchHistoryService(json, dir.toString()),
+            new PatternFinderService(),
+            new InputValidatorService());
     var crawler = new FakeCrawler();
     var service =
         new ca.gradfinder.crawler.CrawlService(
@@ -329,7 +336,7 @@ class FeatureTests {
     assertEquals(Set.of("https://fake.ca/programs/history/"), crawler.skipped);
     assertTrue(java.nio.file.Files.exists(dir.resolve("html/fake/history.html")));
     var csv =
-        new CsvReader()
+        new CsvReaderService()
             .read(java.nio.file.Files.readString(dir.resolve("output/fake_programs.csv")));
     assertEquals(2, csv.size());
     assertEquals(
@@ -402,9 +409,9 @@ class FeatureTests {
   void universitiesAreCombinedIntoOneDataset(
       @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
     var store =
-        new ProgramStore(
+        new ProgramStoreService(
             tools.jackson.databind.json.JsonMapper.builder().build(),
-            new InputValidator(),
+            new InputValidatorService(),
             dir.toString());
     store.save(
         "toronto",
@@ -509,7 +516,7 @@ class FeatureTests {
   void csvReader() {
     assertEquals(
         List.of(Map.of("a", "x, \"y\"", "b", "line\nbreak")),
-        new CsvReader().read("\uFEFFa,b\r\n\"x, \"\"y\"\"\",\"line\nbreak\"\r\n,\r\n"));
+        new CsvReaderService().read("\uFEFFa,b\r\n\"x, \"\"y\"\"\",\"line\nbreak\"\r\n,\r\n"));
   }
 
   @Test
@@ -524,9 +531,9 @@ class FeatureTests {
             + "B,Master of B (MSc),https://x.ca/b,Online,Coursework + Thesis required,\n"
             + "C,,https://x.ca/c,Online,,\n");
     var store =
-        new ProgramStore(
+        new ProgramStoreService(
             tools.jackson.databind.json.JsonMapper.builder().build(),
-            new InputValidator(),
+            new InputValidatorService(),
             dir.toString());
     store.save(
         "x",
@@ -540,7 +547,8 @@ class FeatureTests {
                 "page")));
     var dataset =
         new ProgramDataset(
-            List.of(new CsvProgramSource(new InputValidator(), dir.toString()), store),
+            List.of(
+                new CsvProgramSourceService(new InputValidatorService(), dir.toString()), store),
             new ProgramProcessor());
     dataset.reload();
     var rows = dataset.rows();
@@ -565,8 +573,8 @@ class FeatureTests {
     String header = csv.lines().findFirst().orElseThrow().replace("\uFEFF", "");
     assertEquals(List.of(header.split(",")), ca.gradfinder.model.ProgramFields.headings());
     assertEquals(
-        new CsvReader().read(csv).size(),
-        new CsvProgramSource(new InputValidator(), "data")
+        new CsvReaderService().read(csv).size(),
+        new CsvProgramSourceService(new InputValidatorService(), "data")
             .loadAll().stream()
                 .filter(r -> r.university().equals("University of British Columbia"))
                 .count());

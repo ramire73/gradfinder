@@ -1,5 +1,6 @@
 package ca.gradfinder.crawler;
 
+import ca.gradfinder.common.Regexes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -14,8 +15,8 @@ public final class RobotsTxt {
 
   public RobotsTxt(String content) {
     boolean applies = false, readingAgents = false;
-    for (String raw : content.split("\\R")) {
-      String[] part = raw.replaceFirst("#.*", "").split(":", 2);
+    for (String raw : Regexes.LINE_BREAK.split(content)) {
+      String[] part = Regexes.ROBOTS_COMMENT.matcher(raw).replaceFirst("").split(":", 2);
       if (part.length < 2) continue;
       String key = part[0].strip().toLowerCase(Locale.ROOT), value = part[1].strip();
       if (key.equals("user-agent")) {

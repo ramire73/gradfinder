@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import SearchPage from './SearchPage.tsx'
-import ToolsPage from './ToolsPage.tsx'
 import CrawlerPage from './CrawlerPage.tsx'
 import DatasetPage from './DatasetPage.tsx'
-import ComparePage from './ComparePage.tsx'
 
-const TABS = { Search: SearchPage, Compare: ComparePage, 'Text tools': ToolsPage, Crawler: CrawlerPage, Dataset: DatasetPage }
+/** Search holds the search, the comparison and the text tools; crawling and the dataset have their own tabs. */
+const TABS = { Search: SearchPage, Crawler: CrawlerPage, Dataset: DatasetPage }
 type Tab = keyof typeof TABS
 
 export default function App() {

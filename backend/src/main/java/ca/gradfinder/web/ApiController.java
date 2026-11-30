@@ -3,12 +3,12 @@ package ca.gradfinder.web;
 import ca.gradfinder.crawler.CrawlService;
 import ca.gradfinder.processing.CsvWriter;
 import ca.gradfinder.processing.ProgramDataset;
-import ca.gradfinder.service.DatasetSummary;
-import ca.gradfinder.service.InputValidator;
-import ca.gradfinder.service.PatternFinder;
-import ca.gradfinder.service.ProgramComparer;
-import ca.gradfinder.service.SearchEngine;
-import ca.gradfinder.service.SearchHistory;
+import ca.gradfinder.service.DatasetSummaryService;
+import ca.gradfinder.service.InputValidatorService;
+import ca.gradfinder.service.PatternFinderService;
+import ca.gradfinder.service.ProgramComparerService;
+import ca.gradfinder.service.SearchEngineService;
+import ca.gradfinder.service.SearchHistoryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -37,25 +37,25 @@ public class ApiController {
 
   public record ValidateRequest(@NotNull String type, @NotNull String value) {}
 
-  private final SearchEngine engine;
-  private final SearchHistory history;
+  private final SearchEngineService engine;
+  private final SearchHistoryService history;
   private final CrawlService crawler;
-  private final InputValidator validator;
-  private final PatternFinder patternFinder;
+  private final InputValidatorService validator;
+  private final PatternFinderService patternFinder;
   private final ProgramDataset dataset;
-  private final ProgramComparer comparer;
-  private final DatasetSummary summary;
+  private final ProgramComparerService comparer;
+  private final DatasetSummaryService summary;
   private final CsvWriter csv = new CsvWriter();
 
   public ApiController(
-      SearchEngine engine,
-      SearchHistory history,
+      SearchEngineService engine,
+      SearchHistoryService history,
       CrawlService crawler,
-      InputValidator validator,
-      PatternFinder patternFinder,
+      InputValidatorService validator,
+      PatternFinderService patternFinder,
       ProgramDataset dataset,
-      ProgramComparer comparer,
-      DatasetSummary summary) {
+      ProgramComparerService comparer,
+      DatasetSummaryService summary) {
     this.engine = engine;
     this.history = history;
     this.crawler = crawler;
@@ -67,7 +67,7 @@ public class ApiController {
   }
 
   @GetMapping("/search")
-  public SearchEngine.Result search(
+  public SearchEngineService.Result search(
       @RequestParam(defaultValue = "") String q,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "false") boolean record,
@@ -167,6 +167,17 @@ public class ApiController {
   @GetMapping("/frequency")
   public Object frequency(@RequestParam String word, @RequestParam String url) {
     return engine.frequency(validator.require("word", word), validator.require("url", url));
+  }
+
+  @GetMapping("/patterns/page")
+  public Object pagePatterns(@RequestParam String url) {
+    return engine.pagePatterns(validator.require("url", url));
+  }
+
+  @GetMapping("/patterns/common")
+  public Object commonPatterns(
+      @RequestParam String type, @RequestParam(defaultValue = "15") int limit) {
+    return engine.commonPatterns(type, Math.min(limit, 100));
   }
 
   @GetMapping("/pattern-types")

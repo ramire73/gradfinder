@@ -1,5 +1,6 @@
 package ca.gradfinder.service;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.model.ProgramFields;
 import ca.gradfinder.model.ProgramRecord;
 import java.io.IOException;
@@ -31,14 +32,14 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(1)
-public class CsvProgramSource implements ProgramSource {
-  private static final Logger log = LoggerFactory.getLogger(CsvProgramSource.class);
-  private final CsvReader reader = new CsvReader();
-  private final InputValidator validator;
+public class CsvProgramSourceService implements ProgramSourceService {
+  private static final Logger log = LoggerFactory.getLogger(CsvProgramSourceService.class);
+  private final CsvReaderService reader = new CsvReaderService();
+  private final InputValidatorService validator;
   private final Path dir;
 
-  public CsvProgramSource(
-      InputValidator validator, @Value("${gradfinder.data-dir}") String dataDir) {
+  public CsvProgramSourceService(
+      InputValidatorService validator, @Value("${gradfinder.data-dir}") String dataDir) {
     this.validator = validator;
     this.dir = Path.of(dataDir, "csv");
   }
@@ -57,7 +58,8 @@ public class CsvProgramSource implements ProgramSource {
   }
 
   private List<ProgramRecord> load(Path file) throws IOException {
-    String university = file.getFileName().toString().replaceFirst("\\.csv$", "");
+    String university =
+        Regexes.CSV_EXTENSION.matcher(file.getFileName().toString()).replaceFirst("");
     List<Map<String, String>> rows = reader.read(text(file));
     Set<String> unknown = new TreeSet<>(rows.isEmpty() ? Set.of() : rows.getFirst().keySet());
     unknown.removeAll(ProgramFields.headings());
@@ -83,12 +85,9 @@ public class CsvProgramSource implements ProgramSource {
     String title = row.getOrDefault(ProgramFields.PROGRAM_NAME, ""),
         url = row.getOrDefault(ProgramFields.URL, "");
     if (!url.isEmpty() && !used.add(url)) { // several degrees on one page still need their own URL
-      url +=
-          "#"
-              + title
-                  .toLowerCase(Locale.ROOT)
-                  .replaceAll("[^a-z0-9]+", "-")
-                  .replaceAll("^-|-$", "");
+      String slug =
+          Regexes.NOT_LOWER_ALPHANUMERIC.matcher(title.toLowerCase(Locale.ROOT)).replaceAll("-");
+      url += "#" + Regexes.EDGE_DASH.matcher(slug).replaceAll("");
       used.add(url);
     }
     // There is no page, so the row itself is what can be searched.

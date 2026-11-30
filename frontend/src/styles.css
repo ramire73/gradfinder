@@ -11,3 +11,4 @@ summary { cursor: pointer; }
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 8px; border-radius: 4px; background: var(--bs-primary); min-width: 2px; }
 .bar.muted { background: var(--bs-secondary-color); opacity: .5; }
+.panels { scroll-margin-top: 1rem; }

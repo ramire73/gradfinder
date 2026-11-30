@@ -11,6 +11,7 @@ import ca.gradfinder.model.ProgramRecord;
 import ca.gradfinder.processing.ProgramDataset;
 import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 
 /** Combines the index, ranking, spell checking and completion over all loaded programs. */
 @Service
-public class SearchEngine {
+public class SearchEngineService {
   private static final Set<String> STOP_WORDS =
       Set.of("a", "an", "the", "of", "in", "and", "or", "for", "to", "with", "at", "on");
   private static final List<String> FILTERS =
@@ -39,22 +40,47 @@ public class SearchEngine {
       TernarySearchTree completion,
       int vocabularySize) {}
 
-  public record Hit(ProgramRecord program, int score) {}
+  /**
+   * One result. {@code wordCounts} is how often each searched word occurs on the page (frequency
+   * count); the score is their sum.
+   */
+  public record Hit(ProgramRecord program, int score, Map<String, Integer> wordCounts) {}
 
-  public record Result(int total, List<Hit> hits, Map<String, List<String>> suggestions) {}
+  /**
+   * What the inverted index and the spell checker know about one searched word: the number of pages
+   * that contain it and its occurrences over all pages.
+   */
+  public record WordInfo(String word, boolean known, int pages, int occurrences) {}
+
+  /**
+   * A page of results. {@code formats} are the data formats the whole query is valid in, for
+   * example "postalCode" (data validation).
+   */
+  public record Result(
+      int total,
+      List<Hit> hits,
+      Map<String, List<String>> suggestions,
+      List<WordInfo> words,
+      List<String> formats) {}
 
   private final ProgramDataset dataset;
-  private final SearchHistory history;
-  private final PatternFinder patternFinder;
+  private final SearchHistoryService history;
+  private final PatternFinderService patternFinder;
+  private final InputValidatorService validator;
   private final Tokenizer tokenizer = new Tokenizer();
   private final PageRanker ranker = new PageRanker();
   private final WordCounter counter = new WordCounter();
   private volatile State state; // replaced in one step, so searches never see a half-built index
 
-  public SearchEngine(ProgramDataset dataset, SearchHistory history, PatternFinder patternFinder) {
+  public SearchEngineService(
+      ProgramDataset dataset,
+      SearchHistoryService history,
+      PatternFinderService patternFinder,
+      InputValidatorService validator) {
     this.dataset = dataset;
     this.history = history;
     this.patternFinder = patternFinder;
+    this.validator = validator;
   }
 
   @PostConstruct
@@ -106,12 +132,34 @@ public class SearchEngine {
 
     scores.keySet().removeIf(id -> !matches(s.docs.get(id), filters));
     var ranked = ranker.top(scores, (page + 1) * size);
+    Map<String, Map<Integer, Integer>> postings = new LinkedHashMap<>();
+    for (String w : words) postings.put(w, s.index.postings(w));
     var hits =
         ranked.stream()
             .skip((long) page * size)
-            .map(r -> new Hit(withoutText(s.docs.get(r.documentId())), r.score()))
+            .map(r ->
+                new Hit(
+                    withoutText(s.docs.get(r.documentId())),
+                    r.score(),
+                    wordCounts(postings, r.documentId())))
             .toList();
-    return new Result(scores.size(), hits, suggestions);
+    List<WordInfo> info = new ArrayList<>();
+    postings.forEach((w, p) ->
+        info.add(
+            new WordInfo(
+                w,
+                s.spelling.isKnown(w),
+                p.size(),
+                p.values().stream().mapToInt(Integer::intValue).sum())));
+    List<String> formats = query.isBlank() ? List.of() : validator.formatsOf(query);
+    return new Result(scores.size(), hits, suggestions, info, formats);
+  }
+
+  private static Map<String, Integer> wordCounts(
+      Map<String, Map<Integer, Integer>> postings, int documentId) {
+    Map<String, Integer> out = new LinkedHashMap<>();
+    postings.forEach((w, p) -> out.put(w, p.getOrDefault(documentId, 0)));
+    return out;
   }
 
   private static boolean matches(ProgramRecord p, Map<String, String> filters) {
@@ -191,6 +239,45 @@ public class SearchEngine {
     Map<String, Integer> out = new TreeMap<>();
     for (ProgramRecord p : state.docs)
       patternFinder.find(type, p.text()).forEach((k, v) -> out.merge(k, v, Integer::sum));
+    return out;
+  }
+
+  /** One text found by a pattern: how often it occurs and on how many pages. */
+  public record PatternCount(String match, int occurrences, int pages) {}
+
+  /**
+   * The texts of one pattern type that occur on the most pages of the dataset, then the most often,
+   * at most {@code limit} of them.
+   */
+  public List<PatternCount> commonPatterns(String type, int limit) {
+    Map<String, int[]> counts = new HashMap<>(); // match -> {occurrences, pages}
+    for (ProgramRecord p : state.docs)
+      patternFinder
+          .find(type, p.text())
+          .forEach((match, n) -> {
+            int[] c = counts.computeIfAbsent(match, k -> new int[2]);
+            c[0] += n;
+            c[1]++;
+          });
+    return counts.entrySet().stream()
+        .map(e -> new PatternCount(e.getKey(), e.getValue()[0], e.getValue()[1]))
+        .sorted(
+            Comparator.comparingInt(PatternCount::pages)
+                .thenComparingInt(PatternCount::occurrences)
+                .reversed()
+                .thenComparing(PatternCount::match))
+        .limit(Math.max(0, limit))
+        .toList();
+  }
+
+  /** Every pattern found on one page, by pattern type; types with no match are left out. */
+  public Map<String, Map<String, Integer>> pagePatterns(String url) {
+    String text = page(url).text();
+    Map<String, Map<String, Integer>> out = new LinkedHashMap<>();
+    for (String type : patternFinder.types()) {
+      Map<String, Integer> found = patternFinder.find(type, text);
+      if (!found.isEmpty()) out.put(type, found);
+    }
     return out;
   }
 

@@ -8,8 +8,8 @@ import ca.gradfinder.model.ProgramRecord;
 import ca.gradfinder.processing.FacultyNormalizer;
 import ca.gradfinder.processing.ProgramDataset;
 import ca.gradfinder.processing.ProgramProcessor;
-import ca.gradfinder.service.DatasetSummary;
-import ca.gradfinder.service.DatasetSummary.Count;
+import ca.gradfinder.service.DatasetSummaryService;
+import ca.gradfinder.service.DatasetSummaryService.Count;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -18,7 +18,7 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-class DatasetSummaryTests {
+class DatasetSummaryServiceTests {
   private static ProgramRecord program(String university, String title, String... fields) {
     Map<String, String> f = new HashMap<>();
     for (int i = 0; i < fields.length; i += 2) f.put(fields[i], fields[i + 1]);
@@ -69,13 +69,13 @@ class DatasetSummaryTests {
               "Engineering"),
           program("Alberta", "Certificate in History", "faculty", "Arts"));
 
-  private static DatasetSummary summary() {
+  private static DatasetSummaryService summary() {
     var dataset = new ProgramDataset(List.of(() -> PROGRAMS), new ProgramProcessor());
     dataset.reload();
-    return new DatasetSummary(dataset);
+    return new DatasetSummaryService(dataset);
   }
 
-  private static List<Count> breakdown(DatasetSummary.Summary s, String key) {
+  private static List<Count> breakdown(DatasetSummaryService.Summary s, String key) {
     return s.breakdowns().stream()
         .filter(b -> b.key().equals(key))
         .findFirst()
@@ -167,7 +167,7 @@ class DatasetSummaryTests {
     assertThrows(IllegalArgumentException.class, () -> summary().summarize("", 0));
     assertThrows(
         IllegalArgumentException.class,
-        () -> summary().summarize("", DatasetSummary.MAX_LIMIT + 1));
+        () -> summary().summarize("", DatasetSummaryService.MAX_LIMIT + 1));
     assertEquals(3, summary().summarize("  Alberta ", 10).programs());
   }
 
@@ -175,7 +175,7 @@ class DatasetSummaryTests {
   void emptyDataset() {
     var dataset = new ProgramDataset(List.of(List::of), new ProgramProcessor());
     dataset.reload();
-    var s = new DatasetSummary(dataset).summarize("", 5);
+    var s = new DatasetSummaryService(dataset).summarize("", 5);
     assertEquals(0, s.programs());
     assertTrue(s.fields().isEmpty());
     assertTrue(s.breakdowns().stream().allMatch(b -> b.counts().isEmpty()));

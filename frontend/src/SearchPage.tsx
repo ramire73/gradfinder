@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage, get } from './api.ts'
+import CommonPatterns from './CommonPatterns.tsx'
+import ComparePanel from './ComparePanel.tsx'
+import PagePatterns from './PagePatterns.tsx'
 import type { Counts, FilterOptions, Filters, SearchLogEntry, SearchResult } from './types.ts'
 
 const LABELS: Record<string, string> = { university: 'University', faculty: 'Faculty', degreeLevel: 'Degree level', programType: 'Program type', deliveryMode: 'Delivery' }
 const PAGE_SIZE = 10
 const CHIP = 'chip btn btn-sm btn-outline-primary rounded-pill'
+const FORMATS: Record<string, string> = { postalCode: 'postal code', phone: 'phone number', email: 'email address', url: 'web address', date: 'date' }
 
+/**
+ * Search with the text tools built in: spell check (did you mean), inverted index (pages per word),
+ * frequency count (occurrences per result), patterns (in each result's details) and data validation
+ * (formats the query is valid in). A result can also be compared with similar programs.
+ */
 export default function SearchPage() {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -18,13 +27,30 @@ export default function SearchPage() {
   const [history, setHistory] = useState<Counts>({})
   const [recent, setRecent] = useState<SearchLogEntry[]>([])
   const latest = useRef(0)
+  const [compareUrl, setCompareUrl] = useState('')
+  const [patternsShown, setPatternsShown] = useState<Set<string>>(new Set())
+  const panels = useRef<HTMLDivElement>(null)
+
+  function compare(url: string) {
+    setCompareUrl(url)
+    setTimeout(() => panels.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  /** Patterns are loaded the first time a result's details are opened. */
+  const showPatterns = (url: string) => setPatternsShown(s => new Set(s).add(url))
 
   async function load(q: string, f: Filters, p: number, record: boolean) {
     const id = ++latest.current // ignore answers that arrive out of order
     try {
       const data = await get<SearchResult>('/search', { q, page: p, record, ...f })
       if (id !== latest.current) return
-      setResult(data)
+      // An older backend may leave out the text-tool fields; show the results without them.
+      setResult({
+        ...data,
+        hits: data.hits.map(h => ({ ...h, wordCounts: h.wordCounts ?? {} })),
+        suggestions: data.suggestions ?? {},
+        words: data.words ?? [],
+        formats: data.formats ?? [],
+      })
       setError('')
       const [top, log] = await Promise.all([get<Counts>('/history'), get<SearchLogEntry[]>('/history/log')])
       setHistory(top); setRecent(log)
@@ -71,7 +97,24 @@ export default function SearchPage() {
           </div>
         )}
         {error && <div className="alert alert-danger mt-3" role="alert">{error}</div>}
-        {result && <p className="text-secondary mt-3 mb-2">{result.total} program{result.total === 1 ? '' : 's'}</p>}
+        <div ref={panels} className="panels">
+          {compareUrl && <section className="card shadow-sm mt-3"><div className="card-body"><ComparePanel url={compareUrl} onClose={() => setCompareUrl('')} /></div></section>}
+        </div>
+        {result && result.formats.length > 0 && (
+          <div className="alert alert-success py-2 mt-3 mb-0">“{query}” is a valid {result.formats.map(f => FORMATS[f] ?? f).join(' and ')}.</div>
+        )}
+        {result && (
+          <div className="d-flex flex-wrap align-items-center gap-2 mt-3 mb-2">
+            <span className="text-secondary me-1">{result.total} program{result.total === 1 ? '' : 's'}</span>
+            {result.words.map(w => (
+              <span className={`badge border fw-normal ${w.known ? 'text-bg-light' : 'text-bg-warning'}`} key={w.word}
+                title={w.known ? 'From the inverted index' : 'Not in the vocabulary of the crawled pages'}>
+                <b>{w.word}</b>{' '}
+                {w.known ? `on ${w.pages} page${w.pages === 1 ? '' : 's'}, ${w.occurrences} time${w.occurrences === 1 ? '' : 's'}` : 'unknown word'}
+              </span>
+            ))}
+          </div>
+        )}
         {result && Object.entries(result.suggestions).map(([word, list]) => (
           <div className="suggestion alert alert-warning" key={word}>“{word}” was not found.{' '}
             {list.length > 0 && <>Did you mean {list.map(s => (
@@ -79,16 +122,21 @@ export default function SearchPage() {
             ))}?</>}
           </div>
         ))}
-        {result?.hits.map(({ program: p, score }) => (
+        {result?.hits.map(({ program: p, wordCounts }) => (
           <article className="card shadow-sm mb-3" key={p.url}>
             <div className="card-body">
               <h3 className="h5 card-title mb-1"><a className="text-decoration-none" href={p.url} target="_blank" rel="noreferrer">{p.title}</a></h3>
               <p className="text-secondary mb-2">{[p.university, p.fields.faculty].filter(Boolean).join(' · ')}</p>
               <div className="d-flex flex-wrap gap-2 mb-2">
                 {['degreeLevel', 'programType', 'deliveryMode'].map(k => p.fields[k] && <span className="badge text-bg-light border" key={k}>{p.fields[k]}</span>)}
-                {score > 0 && <span className="badge text-bg-primary">{score} occurrence{score === 1 ? '' : 's'}</span>}
+                {Object.entries(wordCounts).map(([w, n]) => (
+                  <span className="badge text-bg-primary" key={w} title={`“${w}” occurs ${n} time${n === 1 ? '' : 's'} on this page`}>{w} ×{n}</span>
+                ))}
               </div>
-              <details>
+              <div className="d-flex flex-wrap gap-2 mb-2">
+                <button type="button" className="btn btn-sm btn-outline-primary" aria-pressed={compareUrl === p.url} onClick={() => compare(p.url)}>Compare similar</button>
+              </div>
+              <details onToggle={e => e.currentTarget.open && showPatterns(p.url)}>
                 <summary className="text-primary">Details</summary>
                 <dl className="mt-3 mb-0">
                   {Object.entries(p.fields).map(([k, v]) => (
@@ -97,6 +145,8 @@ export default function SearchPage() {
                     </div>
                   ))}
                 </dl>
+                <h4 className="h6 mt-3">Patterns on this page</h4>
+                {patternsShown.has(p.url) && <PagePatterns url={p.url} />}
               </details>
             </div>
           </article>
@@ -149,6 +199,7 @@ export default function SearchPage() {
             {!recent.length && <p className="text-secondary mb-0">No searches yet.</p>}
           </div>
         </div>
+        <CommonPatterns />
       </aside>
     </div>
   )

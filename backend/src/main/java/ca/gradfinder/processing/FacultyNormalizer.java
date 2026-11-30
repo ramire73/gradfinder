@@ -1,6 +1,6 @@
 package ca.gradfinder.processing;
 
-import java.util.regex.Pattern;
+import ca.gradfinder.common.Regexes;
 
 /**
  * Faculty names in the wording of the base file, "Faculty of Science". Some universities give only
@@ -8,15 +8,12 @@ import java.util.regex.Pattern;
  * Saint-Jean") is kept.
  */
 public class FacultyNormalizer extends TextNormalizer {
-  private static final Pattern HAS_KIND =
-      Pattern.compile(
-          "(?iU)\\b(faculty|faculté|school|college|campus|institute|department|division|centre|center)\\b");
-
   @Override
   public NormalizedValue normalize(String raw) {
     NormalizedValue v = super.normalize(raw);
-    if (!v.problem().isEmpty() || v.value().isEmpty() || HAS_KIND.matcher(v.value()).find())
-      return v;
+    if (!v.problem().isEmpty()
+        || v.value().isEmpty()
+        || Regexes.FACULTY_KIND.matcher(v.value()).find()) return v;
     return NormalizedValue.of("Faculty of " + v.value());
   }
 }

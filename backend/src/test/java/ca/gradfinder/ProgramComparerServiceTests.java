@@ -12,7 +12,7 @@ import ca.gradfinder.algorithms.TfIdfModel;
 import ca.gradfinder.model.ProgramRecord;
 import ca.gradfinder.processing.ProgramDataset;
 import ca.gradfinder.processing.ProgramProcessor;
-import ca.gradfinder.service.ProgramComparer;
+import ca.gradfinder.service.ProgramComparerService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
-class ProgramComparerTests {
+class ProgramComparerServiceTests {
   private static ProgramRecord program(
       String university, String title, String url, String level, String unit) {
     Map<String, String> fields = new HashMap<>();
@@ -80,13 +80,13 @@ class ProgramComparerTests {
               null,
               "Electrical and Computer Engineering"));
 
-  private static ProgramComparer comparer(List<ProgramRecord> programs) {
+  private static ProgramComparerService comparer(List<ProgramRecord> programs) {
     var dataset = new ProgramDataset(List.of(() -> programs), new ProgramProcessor());
     dataset.reload();
-    return new ProgramComparer(dataset);
+    return new ProgramComparerService(dataset);
   }
 
-  private static List<String> urls(ProgramComparer.Comparison c) {
+  private static List<String> urls(ProgramComparerService.Comparison c) {
     return c.matches().stream().map(m -> m.program().get("URL")).toList();
   }
 
@@ -94,7 +94,7 @@ class ProgramComparerTests {
   void searchFiltersTheProgramList() {
     var c = comparer(PROGRAMS);
     java.util.function.Function<String, List<String>> find =
-        q -> c.options(q).stream().map(ProgramComparer.ProgramOption::url).toList();
+        q -> c.options(q).stream().map(ProgramComparerService.ProgramOption::url).toList();
     assertEquals(PROGRAMS.size(), find.apply("").size());
     assertEquals(
         List.of("https://ua.ca/cs-phd", "https://ua.ca/ece", "https://ua.ca/cs-msc"),
@@ -140,10 +140,11 @@ class ProgramComparerTests {
   void scoresAreSortedAndBetweenZeroAndOne() {
     var scores =
         comparer(PROGRAMS).compare("https://ubc.ca/cs-msc", 20).matches().stream()
-            .mapToDouble(ProgramComparer.Match::score)
+            .mapToDouble(ProgramComparerService.Match::score)
             .toArray();
     for (int i = 0; i < scores.length; i++) {
-      assertTrue(scores[i] >= ProgramComparer.MIN_SCORE && scores[i] <= 1, "score " + scores[i]);
+      assertTrue(
+          scores[i] >= ProgramComparerService.MIN_SCORE && scores[i] <= 1, "score " + scores[i]);
       if (i > 0) assertTrue(scores[i - 1] >= scores[i]);
     }
   }
@@ -156,7 +157,9 @@ class ProgramComparerTests {
         () -> comparer(PROGRAMS).compare("https://ubc.ca/cs-msc", 0));
     assertThrows(
         IllegalArgumentException.class,
-        () -> comparer(PROGRAMS).compare("https://ubc.ca/cs-msc", ProgramComparer.MAX_MATCHES + 1));
+        () ->
+            comparer(PROGRAMS)
+                .compare("https://ubc.ca/cs-msc", ProgramComparerService.MAX_MATCHES + 1));
   }
 
   @Test
@@ -177,7 +180,7 @@ class ProgramComparerTests {
     List<ProgramRecord> current = new ArrayList<>(PROGRAMS.subList(0, 1));
     var dataset = new ProgramDataset(List.of(() -> List.copyOf(current)), new ProgramProcessor());
     dataset.reload();
-    var comparer = new ProgramComparer(dataset);
+    var comparer = new ProgramComparerService(dataset);
     assertTrue(comparer.compare("https://ubc.ca/cs-msc", 5).matches().isEmpty());
     current.add(PROGRAMS.get(3));
     dataset.reload();

@@ -17,3 +17,6 @@ Every build runs `spotless:check` and Checkstyle (`backend/config/checkstyle.xml
 
 - Object-oriented: features live in backend classes; the frontend only displays what the API returns.
 - Each class starts with a Javadoc saying what it is for.
+- Every type in the `service` package ends in `Service`, for example `SearchEngineService`.
+- Regular expressions are `Pattern` constants in `common/Regexes`, named by what they match; classes use
+  `Regexes.NAME.matcher(...)` instead of `String.matches`, `replaceAll`, `replaceFirst` or `split` with a regex.

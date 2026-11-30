@@ -1,5 +1,6 @@
 package ca.gradfinder.parser;
 
+import ca.gradfinder.common.Regexes;
 import ca.gradfinder.fees.AlbertaTuition;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,33 +23,6 @@ import org.springframework.stereotype.Component;
 public final class AlbertaParser extends HtmlProgramParser {
   public static final String CODE = "ualberta";
   public static final String UNIVERSITY = "University of Alberta";
-  private static final Pattern PROGRAM_EMAIL =
-      Pattern.compile(
-          "Program-specific inquiries(?:(?!General"
-              + " inquiries).)*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})",
-          Pattern.DOTALL);
-
-  private static final Pattern BRACKETS = Pattern.compile("\\(([^()]+)\\)\\s*$");
-  private static final Pattern APPLICATION_FEE =
-      Pattern.compile("(?i)application fee[^$:]*:\\s*(\\$[\\d,]+(?:\\.\\d{2})?)");
-  private static final List<String> NUMBERS =
-      List.of(
-          "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
-  private static final String N_YEARS =
-      "(" + String.join("|", NUMBERS) + "|\\d+)(?: consecutive)?(?: calendar)? years?";
-  private static final Pattern MIN_TIME = Pattern.compile("(?i)minimum of " + N_YEARS);
-  private static final Pattern MAX_TIME =
-      Pattern.compile("(?i)(?:maximum time to complet.*? is|must not exceed) " + N_YEARS);
-
-  private static final Pattern ADMISSION =
-      Pattern.compile("\\b((?:Fall|Winter|Spring|Summer) \\d{4}) Admission\\b");
-  private static final String DATE =
-      ":\\s*((?:January|February|March|April|May|June|July|August|September|October|November|December)"
-          + " \\d{1,2}, \\d{4})";
-  private static final Pattern OPENS = Pattern.compile("(?i)applications? opens?" + DATE);
-  private static final Pattern CLOSES =
-      Pattern.compile("(?i)(?:application deadline|applications? closes?)" + DATE);
-
   private final AlbertaTuition tuition;
 
   /** Without tuition fees. */
@@ -88,7 +62,7 @@ public final class AlbertaParser extends HtmlProgramParser {
     // one deadline, with no separate international date
     put(f, "canadianApplicationDeadline", String.join("; ", dates.get("close")));
     put(f, "internationalApplicationDeadline", String.join("; ", dates.get("close")));
-    Matcher fee = APPLICATION_FEE.matcher(fees == null ? "" : fees);
+    Matcher fee = Regexes.APPLICATION_FEE.matcher(fees == null ? "" : fees);
     if (fee.find()) { // one fee, with no separate international amount
       f.put("applicationFeeDomestic", fee.group(1));
       f.put("applicationFeeInternational", fee.group(1));
@@ -96,8 +70,8 @@ public final class AlbertaParser extends HtmlProgramParser {
     // Program pages do not list tuition; it comes from the fee pages the crawler read.
     f.putAll(tuition.fieldsFor(title, type, fees));
     boolean twoStreams = type != null && type.contains(",");
-    put(f, "minTimeToCompletion", years(length, MIN_TIME, twoStreams));
-    put(f, "maxTimeToCompletion", years(length, MAX_TIME, twoStreams));
+    put(f, "minTimeToCompletion", years(length, Regexes.MIN_TIME, twoStreams));
+    put(f, "maxTimeToCompletion", years(length, Regexes.MAX_TIME, twoStreams));
     // Extra fields, used by the filters and the details view
     put(f, "degreeLevel", label(main, "Degree Level"));
     put(f, "programType", type);
@@ -105,23 +79,23 @@ public final class AlbertaParser extends HtmlProgramParser {
     put(f, "entranceRequirements", afterHeading(main, "Entrance Requirements"));
     put(f, "programLength", length);
     put(f, "tuitionAndFees", fees);
-    Matcher email = PROGRAM_EMAIL.matcher(main.text());
+    Matcher email = Regexes.PROGRAM_EMAIL.matcher(main.text());
     if (email.find()) f.put("contactEmail", email.group(1));
     return f;
   }
 
   /** "Master of Arts (Anthropology)" -> "Anthropology" */
   private String inBrackets(String title) {
-    Matcher m = BRACKETS.matcher(title);
+    Matcher m = Regexes.TRAILING_BRACKETS.matcher(title);
     return m.find() ? m.group(1) : null;
   }
 
   /** The subject named after "in" (French "en"), otherwise the subject in brackets. */
   private String specialization(String title) {
-    String name = BRACKETS.matcher(title).replaceFirst("").strip();
-    Matcher m = Pattern.compile("(?i)\\bspecialization in (.+)$").matcher(name);
+    String name = Regexes.TRAILING_BRACKETS.matcher(title).replaceFirst("").strip();
+    Matcher m = Regexes.SPECIALIZATION_IN.matcher(name);
     if (m.find()) return m.group(1);
-    m = Pattern.compile("^.*? (?:in|en) (.+)$").matcher(name);
+    m = Regexes.SUBJECT_IN.matcher(name);
     return m.find() ? m.group(1) : inBrackets(title);
   }
 
@@ -132,12 +106,12 @@ public final class AlbertaParser extends HtmlProgramParser {
   private Map<String, List<String>> admissionDates(String text) {
     Map<String, List<String>> out =
         Map.of("intake", new ArrayList<>(), "open", new ArrayList<>(), "close", new ArrayList<>());
-    List<MatchResult> terms = ADMISSION.matcher(text).results().toList();
+    List<MatchResult> terms = Regexes.ADMISSION.matcher(text).results().toList();
     for (int i = 0; i < terms.size(); i++) {
       String term = terms.get(i).group(1);
       int end = i + 1 < terms.size() ? terms.get(i + 1).start() : text.length();
       String section = text.substring(terms.get(i).end(), Math.min(end, terms.get(i).end() + 250));
-      Matcher open = OPENS.matcher(section), close = CLOSES.matcher(section);
+      Matcher open = Regexes.OPENS.matcher(section), close = Regexes.CLOSES.matcher(section);
       boolean hasOpen = open.find(), hasClose = close.find();
       if (!hasOpen && !hasClose) continue; // the term was only mentioned
       out.get("intake").add(term);
@@ -154,15 +128,11 @@ public final class AlbertaParser extends HtmlProgramParser {
     if (course && thesis) return "Coursework OR Thesis";
     // The "Courses" section only says where courses are listed, so it does not show that any are
     // required.
-    String required = req.replaceFirst("(?s)(courses )?graduate courses[^.]* can be found.*", "");
+    String required = Regexes.COURSE_LIST_NOTE.matcher(req).replaceFirst("");
     if (thesis)
-      return required.matches("(?s).*\\b(coursework|courses?)\\b.*")
-          ? "Coursework + Thesis"
-          : "Thesis";
+      return Regexes.COURSEWORK.matcher(required).find() ? "Coursework + Thesis" : "Thesis";
     if (course)
-      return req.matches("(?s).*\\b(capstone|capping)\\b.*")
-          ? "Coursework + Capstone"
-          : "Coursework";
+      return Regexes.CAPSTONE.matcher(req).find() ? "Coursework + Capstone" : "Coursework";
     return null;
   }
 
@@ -170,10 +140,10 @@ public final class AlbertaParser extends HtmlProgramParser {
   private String years(String length, Pattern pattern, boolean twoStreams) {
     if (length == null) return null;
     Set<String> found = new LinkedHashSet<>();
-    for (String paragraph : length.split("\\n")) {
+    for (String paragraph : Regexes.NEWLINE.split(length)) {
       Matcher m = pattern.matcher(paragraph);
       while (m.find()) {
-        int word = NUMBERS.indexOf(m.group(1).toLowerCase(Locale.ROOT));
+        int word = Regexes.NUMBER_WORDS.indexOf(m.group(1).toLowerCase(Locale.ROOT));
         String n = word >= 0 ? Integer.toString(word) : m.group(1);
         String value = n + (n.equals("1") ? " year" : " years");
         String before = paragraph.substring(0, m.end()).toLowerCase(Locale.ROOT);

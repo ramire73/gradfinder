@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
  * universities or one.
  */
 @Service
-public class DatasetSummary {
+public class DatasetSummaryService {
   public static final String NOT_GIVEN = "Not given";
   public static final String OTHER = "Other";
   public static final int MAX_LIMIT = 50;
@@ -54,9 +54,9 @@ public class DatasetSummary {
       List<Count> fields) {}
 
   private final ProgramDataset dataset;
-  private final SubjectWords subjects = new SubjectWords();
+  private final SubjectWordsService subjects = new SubjectWordsService();
 
-  public DatasetSummary(ProgramDataset dataset) {
+  public DatasetSummaryService(ProgramDataset dataset) {
     this.dataset = dataset;
   }
 

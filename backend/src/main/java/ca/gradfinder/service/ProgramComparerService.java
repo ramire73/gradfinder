@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * common are compared (a Master's is not matched with a PhD).
  */
 @Service
-public class ProgramComparer {
+public class ProgramComparerService {
   public static final int MAX_MATCHES = 20;
 
   /** Below this, programs share little more than a common word. */
@@ -46,17 +46,17 @@ public class ProgramComparer {
       Set<String> levels,
       TermVector vector,
       Map<String, String> words,
-      TextFilter.Words searchable) {}
+      TextFilterService.Words searchable) {}
 
   private record Model(
       List<ProcessedProgram> source, List<Entry> entries, Map<String, Entry> byUrl) {}
 
   private final ProgramDataset dataset;
-  private final SubjectWords subjects = new SubjectWords();
-  private final TextFilter filter = new TextFilter();
+  private final SubjectWordsService subjects = new SubjectWordsService();
+  private final TextFilterService filter = new TextFilterService();
   private volatile Model model = new Model(null, List.of(), Map.of());
 
-  public ProgramComparer(ProgramDataset dataset) {
+  public ProgramComparerService(ProgramDataset dataset) {
     this.dataset = dataset;
   }
 
@@ -149,7 +149,7 @@ public class ProgramComparer {
       String level = p.program().fields().getOrDefault("degreeLevel", "");
       Set<String> levels = level.isBlank() ? Set.of() : Set.of(level.split(SEPARATOR));
       Map<String, String> f = p.program().fields();
-      TextFilter.Words searchable =
+      TextFilterService.Words searchable =
           filter.prepare(
               String.join(
                   " ",
